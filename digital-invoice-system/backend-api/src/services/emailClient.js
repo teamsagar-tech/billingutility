@@ -660,7 +660,7 @@ function generateForgotPasswordEmailHtml({ userName = 'User', otp, resetLink, st
               </p>
               <p style="margin: 20px 0 0; font-size: 14px; color: #334155;">
                 Thanks,<br>
-                <strong>The RetailNode Security Team</strong>
+                <strong>RetailNode</strong>
               </p>
             </td>
           </tr>
@@ -685,7 +685,7 @@ function generateOtpPlainText({ userName = 'User', otp, actionText = 'reset', ex
     `If you didn't request this PIN, we recommend you change your password or ignore this email. This code expires in ${expiryMinutes} minutes.`,
     ``,
     `Thanks,`,
-    `The RetailNode Security Team`
+    `RetailNode`
   ].join('\n');
 }
 
