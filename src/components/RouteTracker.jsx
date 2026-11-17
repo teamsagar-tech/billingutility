@@ -57,6 +57,14 @@ export default function RouteTracker() {
     const currentPath = location.pathname + (location.search || '');
     const now = Date.now();
 
+    // GA4 Telemetry & Route Page View Tracking
+    if (typeof window.gtag === 'function') {
+      window.gtag('config', 'G-DR5XYJXXVJ', {
+        page_path: currentPath,
+        page_title: document.title || currentPath
+      });
+    }
+
     // If there was a previous page in this session, report its transition duration
     if (lastPathRef.current && lastPathRef.current !== currentPath) {
       const durationSeconds = Math.max(0, Math.round((now - pageStartTimeRef.current) / 1000));
