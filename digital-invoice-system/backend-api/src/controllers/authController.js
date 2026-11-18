@@ -88,8 +88,11 @@ exports.register = async (req, res) => {
         plan_valid_until,
         message_quota, 
         messages_used, 
-        is_active
-      ) VALUES (?, ?, ?, ?, 'waba_custom', 'billing_receipt', 'trial', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 500, 0, 1)`,
+        is_active,
+        service_type,
+        is_billing_enabled,
+        is_gmb_enabled
+      ) VALUES (?, ?, ?, ?, 'waba_custom', 'billing_receipt', 'trial', DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY), 500, 0, 1, 'digital_bills', 1, 0)`,
       [actualStoreName, rawPhone ? `+91 ${rawPhone}` : null, storeAddress, apiToken]
     );
     const tenantId = tenantResult.insertId;

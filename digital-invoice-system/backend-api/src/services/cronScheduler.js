@@ -87,7 +87,7 @@ async function getTenantDailyStats(tenantId, targetDateStr) {
 async function dispatchDailyReportForTenant(tenantId, customRecipientEmail = null) {
   try {
     const [tenants] = await db.query(
-      `SELECT t.id, t.store_name, t.store_email, u.email as admin_email 
+      `SELECT t.id, t.store_name, t.store_email, t.is_billing_enabled, t.service_type, u.email as admin_email 
        FROM tenants t 
        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'merchant_admin' 
        WHERE t.id = ? 
@@ -98,6 +98,13 @@ async function dispatchDailyReportForTenant(tenantId, customRecipientEmail = nul
     if (tenants.length === 0) return { success: false, error: 'Tenant not found' };
 
     const tenant = tenants[0];
+
+    // Strict Service Isolation: If billing is not enabled or service is strictly gmb_reviews, NEVER send digital billing reports!
+    if (tenant.is_billing_enabled === 0 || tenant.service_type === 'gmb_reviews') {
+      logger.info(`[Daily-Report] Skipping tenant ${tenantId} (${tenant.store_name}): GMB Reviews tenant (Digital billing not enabled)`);
+      return { success: false, skipped: true, reason: 'Not a digital billing tenant' };
+    }
+
     const recipient = customRecipientEmail || tenant.store_email || tenant.admin_email;
 
     if (!recipient || !recipient.includes('@')) {
@@ -144,6 +151,8 @@ async function checkAndDispatchExpiryReminders() {
        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'merchant_admin'
        WHERE t.plan_tier = 'trial' 
          AND t.is_active = 1
+         AND (t.is_billing_enabled = 1 OR t.is_billing_enabled IS NULL)
+         AND (t.service_type != 'gmb_reviews' OR t.service_type IS NULL)
          AND DATEDIFF(t.plan_valid_until, CURRENT_DATE) BETWEEN 1 AND 3`
     );
 
@@ -190,6 +199,8 @@ async function checkAndDispatchExpiryReminders() {
        FROM tenants t
        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'merchant_admin'
        WHERE t.plan_tier = 'trial'
+         AND (t.is_billing_enabled = 1 OR t.is_billing_enabled IS NULL)
+         AND (t.service_type != 'gmb_reviews' OR t.service_type IS NULL)
          AND DATEDIFF(CURRENT_DATE, t.plan_valid_until) = 5`
     );
 
@@ -237,6 +248,8 @@ async function checkAndDispatchExpiryReminders() {
        LEFT JOIN users u ON u.tenant_id = t.id AND u.role = 'merchant_admin'
        WHERE t.plan_tier = 'growth'
          AND t.is_active = 1
+         AND (t.is_billing_enabled = 1 OR t.is_billing_enabled IS NULL)
+         AND (t.service_type != 'gmb_reviews' OR t.service_type IS NULL)
          AND DATEDIFF(t.plan_valid_until, CURRENT_DATE) IN (7, 3, 1)`
     );
 
@@ -310,7 +323,12 @@ function initCronScheduler() {
         lastDailyReportDay = dayOfMonth;
         logger.info('🔔 Triggering Daily 11:00 PM Merchant Reports...');
 
-        const [tenants] = await db.query('SELECT id FROM tenants WHERE is_active = 1');
+        const [tenants] = await db.query(
+          `SELECT id FROM tenants 
+           WHERE is_active = 1 
+             AND (is_billing_enabled = 1 OR is_billing_enabled IS NULL) 
+             AND (service_type != 'gmb_reviews' OR service_type IS NULL)`
+        );
         for (const t of tenants) {
           await dispatchDailyReportForTenant(t.id);
         }
